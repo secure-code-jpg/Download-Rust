@@ -16,14 +16,17 @@ pub fn download(
     notify: &(impl Fn(Event) + Sync),
 ) {
     notify(Event::Working("Reading YouTube playlist"));
-    let entries = match media::playlist_entries(id, cancel) {
-        Ok(entries) => entries,
+    let playlist = match media::playlist_entries(id, cancel) {
+        Ok(playlist) => playlist,
         Err(error) => {
             notify(Event::Failed(error, None));
             return;
         }
     };
-    let folder = match portal::playlist_folder(parent, id) {
+    let folder = match portal::playlist_folder(
+        parent,
+        &media::safe_filename_component(&playlist.title, &format!("YouTube-{id}")),
+    ) {
         Ok(folder) => folder,
         Err(error) => {
             notify(Event::Failed(error, None));
@@ -31,17 +34,26 @@ pub fn download(
         }
     };
 
-    let total = entries.len();
-    let width = total.to_string().len().max(3);
+    let total = playlist.entries.len();
     let mut saved = 0;
     let mut skipped = 0;
     let mut first_skip = None;
     let mut stopped = None;
-    for (index, id) in entries.into_iter().enumerate() {
+    let mut used_names = std::collections::HashSet::new();
+    for (index, entry) in playlist.entries.into_iter().enumerate() {
         let number = index + 1;
         notify(Event::PlaylistItem(number, total));
-        let name = format!("{number:0width$}-YouTube-{id}.{}", format.extension());
-        let staged = match media::download(&id, format, name, cancel, notify) {
+        let base = media::safe_filename_component(
+            &entry.title,
+            &format!("YouTube-{}", entry.id),
+        );
+        let mut name = format!("{base}.{}", format.extension());
+        let mut suffix = 2usize;
+        while !used_names.insert(name.to_lowercase()) {
+            name = format!("{base} ({suffix}).{}", format.extension());
+            suffix += 1;
+        }
+        let staged = match media::download(&entry.id, format, name, cancel, notify) {
             Ok(staged) => staged,
             Err(
                 error @ (JobError::Private

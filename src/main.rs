@@ -96,20 +96,9 @@ impl App {
             self.status = "Enter a YouTube video, Shorts, or playlist link.".into();
             return;
         };
-        let name = match &job {
-            Job::Video(id, format) => Some(format!("YouTube-{id}.{}", format.extension())),
-            Job::Playlist(_, _) => None,
-            Job::Retry(staged) => Some(staged.name.clone()),
-        };
-
         self.retry = None;
         self.phase = Phase::Choosing;
-        self.status = if name.is_some() {
-            "Choose where to save the file."
-        } else {
-            "Choose a folder for the playlist."
-        }
-        .into();
+        self.status = "Preparing download details.".into();
         self.progress = None;
         self.playlist_item = None;
         self.cancel = Arc::new(AtomicBool::new(false));
@@ -117,6 +106,21 @@ impl App {
         let tx = self.tx.clone();
         thread::spawn(move || {
             let notify = |event| Self::send_event(&tx, &ctx, event);
+            let name = match &job {
+                Job::Video(id, format) => match media::video_title(id, &cancel) {
+                    Ok(title) => Some(format!(
+                        "{}.{}",
+                        media::safe_filename_component(&title, &format!("YouTube-{id}")),
+                        format.extension()
+                    )),
+                    Err(error) => {
+                        notify(Event::Failed(error, None));
+                        return;
+                    }
+                },
+                Job::Playlist(_, _) => None,
+                Job::Retry(staged) => Some(staged.name.clone()),
+            };
             let destination = match portal::choose(name.as_deref(), &cancel) {
                 Ok(path) => path,
                 Err(error) => {

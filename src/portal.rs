@@ -90,12 +90,12 @@ pub fn choose(name: Option<&str>, cancel: &AtomicBool) -> Result<PathBuf, JobErr
     })
 }
 
-pub fn playlist_folder(parent: &Path, id: &str) -> Result<PathBuf, JobError> {
+pub fn playlist_folder(parent: &Path, title: &str) -> Result<PathBuf, JobError> {
     for number in 1..=1000 {
         let name = if number == 1 {
-            format!("YouTube-{id}")
+            title.to_owned()
         } else {
-            format!("YouTube-{id}-{number}")
+            format!("{title} ({number})")
         };
         let path = parent.join(name);
         match fs::create_dir(&path) {
@@ -167,9 +167,10 @@ mod tests {
     #[test]
     fn puts_each_playlist_in_its_own_folder_without_overwriting() {
         let dir = tempfile::tempdir().unwrap();
-        let first = playlist_folder(dir.path(), "PLabc").unwrap();
-        let second = playlist_folder(dir.path(), "PLabc").unwrap();
-        assert_ne!(first, second);
+        let first = playlist_folder(dir.path(), "Test Playlist").unwrap();
+        let second = playlist_folder(dir.path(), "Test Playlist").unwrap();
+        assert_eq!(first.file_name().unwrap(), "Test Playlist");
+        assert_eq!(second.file_name().unwrap(), "Test Playlist (2)");
         let source = dir.path().join("input");
         let target = first.join("001-YouTube-example.mp4");
         fs::write(&source, b"completed video").unwrap();
