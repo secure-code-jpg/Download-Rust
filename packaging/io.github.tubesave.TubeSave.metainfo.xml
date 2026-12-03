@@ -33,9 +33,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.2.2" date="2026-12-03">
+    <release version="0.2.3" date="2026-12-03">
       <description>
-        <p>Added app details and an icon for software centers such as KDE Discover.</p>
+        <p>Reuses video metadata for single downloads and keeps cancellation responsive.</p>
       </description>
     </release>
   </releases>
