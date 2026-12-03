@@ -3,7 +3,11 @@ name: Build Flatpak
 on:
   push:
     branches:
+      - main
       - feat/youtube-title-names-and-quality
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
