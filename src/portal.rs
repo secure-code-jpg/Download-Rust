@@ -90,12 +90,12 @@ pub fn choose(name: Option<&str>, cancel: &AtomicBool) -> Result<PathBuf, JobErr
     })
 }
 
-pub fn playlist_folder(parent: &Path, id: &str) -> Result<PathBuf, JobError> {
+pub fn playlist_folder(parent: &Path, title: &str) -> Result<PathBuf, JobError> {
     for number in 1..=1000 {
         let name = if number == 1 {
-            format!("YouTube-{id}")
+            title.to_owned()
         } else {
-            format!("YouTube-{id}-{number}")
+            format!("{title} ({number})")
         };
         let path = parent.join(name);
         match fs::create_dir(&path) {
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn puts_each_playlist_in_its_own_folder_without_overwriting() {
         let dir = tempfile::tempdir().unwrap();
-        let first = playlist_folder(dir.path(), "PLabc").unwrap();
+        let first = playlist_folder(dir.path(), "Best Beatles Songs").unwrap();
         let second = playlist_folder(dir.path(), "PLabc").unwrap();
         assert_ne!(first, second);
         let source = dir.path().join("input");
