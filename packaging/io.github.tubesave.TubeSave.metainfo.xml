@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.tubesave.TubeSave</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Tube Save</name>
+  <summary>Save YouTube videos and playlists as MP4 or MP3</summary>
+  <description>
+    <p>Tube Save downloads individual YouTube videos and playlists on KDE Plasma Wayland. Paste a link, choose MP4 or MP3, and select a save location using the desktop file chooser.</p>
+    <p>Playlists go into a new folder with numbered files in playlist order. The app shows download progress, lets you cancel, and checks for yt-dlp and FFmpeg updates on demand.</p>
+  </description>
+  <launchable type="desktop-id">io.github.tubesave.TubeSave.desktop</launchable>
+  <developer id="io.github.secure-code-jpg">
+    <name>secure-code-jpg</name>
+  </developer>
+  <url type="homepage">https://github.com/secure-code-jpg/Download-Rust</url>
+  <url type="bugtracker">https://github.com/secure-code-jpg/Download-Rust/issues</url>
+  <url type="vcs-browser">https://github.com/secure-code-jpg/Download-Rust</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Network</category>
+  </categories>
+  <keywords>
+    <keyword>YouTube</keyword>
+    <keyword>playlist</keyword>
+    <keyword>download</keyword>
+    <keyword>MP4</keyword>
+    <keyword>MP3</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.2.2" date="2026-12-03">
+      <description>
+        <p>Added app details and an icon for software centers such as KDE Discover.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -3,6 +3,6 @@ Type=Application
 Name=Tube Save
 Comment=Save YouTube videos as MP4 or MP3
 Exec=tube-save
-Icon=video-x-generic
+Icon=io.github.tubesave.TubeSave
 Terminal=false
 Categories=Network;AudioVideo;

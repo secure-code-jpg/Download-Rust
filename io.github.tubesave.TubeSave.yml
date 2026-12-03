@@ -5,7 +5,7 @@ sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: tube-save
-appstream-compose: false
+appstream-compose: true
 finish-args:
   - --share=network
   - --socket=wayland
@@ -99,6 +99,8 @@ modules:
       - cargo build --release --frozen
       - install -Dm755 target/release/tube-save /app/bin/tube-save
       - install -Dm644 io.github.tubesave.TubeSave.desktop /app/share/applications/io.github.tubesave.TubeSave.desktop
+      - install -Dm644 io.github.tubesave.TubeSave.metainfo.xml /app/share/metainfo/io.github.tubesave.TubeSave.metainfo.xml
+      - install -Dm644 io.github.tubesave.TubeSave.png /app/share/icons/hicolor/128x128/apps/io.github.tubesave.TubeSave.png
       - install -Dm644 LICENSE /app/share/licenses/tube-save/TubeSave.txt
       - install -Dm644 SOURCES.md /app/share/licenses/tube-save/SOURCES.md
     sources:
@@ -114,6 +116,10 @@ modules:
         path: SOURCES.md
       - type: file
         path: packaging/io.github.tubesave.TubeSave.desktop
+      - type: file
+        path: packaging/io.github.tubesave.TubeSave.metainfo.xml
+      - type: file
+        path: packaging/io.github.tubesave.TubeSave.png
       - type: dir
         path: src
         dest: src

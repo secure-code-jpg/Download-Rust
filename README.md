@@ -35,7 +35,7 @@ again** to retry a single video from the complete staging file while the app is 
 
 ## Build and update
 
-Use current Rust/Cargo, Flatpak, and flatpak-builder. From the extracted source
+Use current Rust/Cargo, Flatpak, flatpak-builder, and AppStream Compose. From the extracted source
 directory, run `./build-flatpak.sh`. Cargo downloads and vendors the locked
 Rust dependencies and Flatpak downloads the checksum-pinned native sources.
 The sandboxed compilation uses the Freedesktop 26.08 SDK and its Rust extension.
