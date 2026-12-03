@@ -1,0 +1,42 @@
+name: Build Flatpak
+
+on:
+  push:
+    branches:
+      - main
+      - ci/build-flatpak
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install Flatpak build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes flatpak flatpak-builder cargo
+
+      - name: Build x86_64 Flatpak
+        run: ./build-flatpak.sh
+
+      - name: Upload Flatpak bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tube-save-x86_64-flatpak
+          path: tube-save-x86_64.flatpak
+          if-no-files-found: error
+          retention-days: 14
