@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tube Save
+Comment=Save YouTube videos as MP4 or MP3
+Exec=tube-save
+Icon=video-x-generic
+Terminal=false
+Categories=Network;AudioVideo;

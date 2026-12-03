@@ -1,0 +1,125 @@
+app-id: io.github.tubesave.TubeSave
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: tube-save
+appstream-compose: false
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --device=dri
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  no-debuginfo: true
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/*.a
+  - /lib/*.la
+  - /share/man
+  - /share/doc
+modules:
+  - name: nasm
+    cleanup:
+      - /bin/nasm
+      - /bin/ndisasm
+    sources:
+      - type: archive
+        url: https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz
+        sha256: 87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d
+  - name: lame
+    config-opts:
+      - --disable-shared
+      - --enable-static
+      - --disable-frontend
+    post-install:
+      - install -Dm644 COPYING /app/share/licenses/tube-save/LAME.txt
+    sources:
+      - type: archive
+        url: https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
+        sha256: ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
+  - name: x264
+    buildsystem: simple
+    build-commands:
+      - ./configure --prefix=/app --enable-static --enable-pic --disable-cli --disable-opencl
+      - make -j"${FLATPAK_BUILDER_N_JOBS:-2}"
+      - make install
+      - install -Dm644 COPYING /app/share/licenses/tube-save/x264.txt
+    sources:
+      - type: archive
+        url: https://codeload.github.com/mirror/x264/tar.gz/31e19f92f00c7003fa115047ce50978bc98c3a0d
+        dest-filename: x264.tar.gz
+        sha256: d053c9d86988d6bc78237ca5205865c5ddf99c98ef4cd9927eec8f6d388f6dd9
+  - name: ffmpeg
+    buildsystem: simple
+    build-commands:
+      - sh configure-ffmpeg.sh /app
+      - make -j"${FLATPAK_BUILDER_N_JOBS:-2}"
+      - install -Dm755 ffmpeg /app/lib/tube-save/ffmpeg
+      - install -Dm755 ffprobe /app/lib/tube-save/ffprobe
+      - install -Dm644 COPYING.GPLv3 /app/share/licenses/tube-save/FFmpeg.txt
+    sources:
+      - type: archive
+        url: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+        sha256: 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+      - type: file
+        path: packaging/configure-ffmpeg.sh
+  - name: yt-dlp
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - unzip -q yt-dlp_linux.zip -d extracted
+      - install -Dm755 extracted/yt-dlp_linux /app/lib/tube-save/yt-dlp/yt-dlp
+      - cp -a extracted/_internal /app/lib/tube-save/yt-dlp/
+    sources:
+      - type: file
+        url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip
+        sha256: cc4a3aa98fb438a1dac04a6fb006fe57acbeed00fc12db9ec84e3036dbbe6ccb
+  - name: deno
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - unzip -q deno-x86_64-unknown-linux-gnu.zip deno
+      - install -Dm755 deno /app/lib/tube-save/deno
+      - install -Dm644 deno-LICENSE.md /app/share/licenses/tube-save/Deno.md
+    sources:
+      - type: file
+        url: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
+        sha256: e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+      - type: file
+        url: https://raw.githubusercontent.com/denoland/deno/v2.9.8/LICENSE.md
+        dest-filename: deno-LICENSE.md
+        sha256: f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588
+  - name: tube-save
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --frozen
+      - install -Dm755 target/release/tube-save /app/bin/tube-save
+      - install -Dm644 io.github.tubesave.TubeSave.desktop /app/share/applications/io.github.tubesave.TubeSave.desktop
+      - install -Dm644 LICENSE /app/share/licenses/tube-save/TubeSave.txt
+      - install -Dm644 SOURCES.md /app/share/licenses/tube-save/SOURCES.md
+    sources:
+      - type: file
+        path: Cargo.toml
+      - type: file
+        path: Cargo.lock
+      - type: file
+        path: versions.json
+      - type: file
+        path: LICENSE
+      - type: file
+        path: SOURCES.md
+      - type: file
+        path: packaging/io.github.tubesave.TubeSave.desktop
+      - type: dir
+        path: src
+        dest: src
+      - type: dir
+        path: vendor
+        dest: vendor
+      - type: file
+        path: .cargo/config.toml
+        dest: .cargo

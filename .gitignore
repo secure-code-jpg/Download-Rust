@@ -1,0 +1,7 @@
+/target/
+/vendor/
+/.cargo/config.toml
+/.flatpak-builder/
+/flatpak-build/
+/flatpak-repo/
+/tube-save-x86_64.flatpak
