@@ -167,9 +167,10 @@ mod tests {
     #[test]
     fn puts_each_playlist_in_its_own_folder_without_overwriting() {
         let dir = tempfile::tempdir().unwrap();
-        let first = playlist_folder(dir.path(), "Best Beatles Songs").unwrap();
-        let second = playlist_folder(dir.path(), "PLabc").unwrap();
-        assert_ne!(first, second);
+        let first = playlist_folder(dir.path(), "Test Playlist").unwrap();
+        let second = playlist_folder(dir.path(), "Test Playlist").unwrap();
+        assert_eq!(first.file_name().unwrap(), "Test Playlist");
+        assert_eq!(second.file_name().unwrap(), "Test Playlist (2)");
         let source = dir.path().join("input");
         let target = first.join("001-YouTube-example.mp4");
         fs::write(&source, b"completed video").unwrap();
