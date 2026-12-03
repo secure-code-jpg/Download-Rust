@@ -2,8 +2,8 @@
 
 Tube Save is a Rust and egui Flatpak for KDE Plasma on Wayland. Paste a YouTube
 video link, select MP4 or MP3, and select Download. The KDE save dialog asks
-where to save each download. The suggested name contains the YouTube video ID.
-You can rename it in the dialog.
+where to save each download. Tube Save suggests a filename based on the
+YouTube title. You can rename it in the dialog.
 
 To download a playlist, paste its YouTube **Share playlist** link or copy the
 link while playing a track in the playlist. Links that contain a playlist ID
@@ -44,8 +44,8 @@ See [SOURCES.md](SOURCES.md) for all bundled media dependencies.
 **Check yt-dlp and FFmpeg updates** compares the bundled versions with the
 latest stable releases from the yt-dlp GitHub API and the official FFmpeg
 download page. The app contacts these sites only when you click the update
-button. It contacts YouTube only after you start a download and choose its
-destination. To update the package, change
+button. It contacts YouTube when you start a download, including to look up
+a video title for the save dialog. To update the package, change
 the release URLs and checksums in the manifest and the versions in
 `versions.json`, rebuild, and install the new bundle.
 
