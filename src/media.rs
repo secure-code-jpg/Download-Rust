@@ -30,10 +30,41 @@ impl Format {
     }
 }
 
+pub fn safe_filename_component(value: &str, fallback: &str) -> String {
+    let mut name = String::with_capacity(value.len().min(180));
+    for character in value.chars() {
+        let character = if character.is_control() || matches!(character, '/' | '\\') {
+            '-'
+        } else {
+            character
+        };
+        if name.len() + character.len_utf8() > 180 {
+            break;
+        }
+        name.push(character);
+    }
+    let name = name.trim().trim_matches('.').trim();
+    if name.is_empty() {
+        fallback.to_owned()
+    } else {
+        name.to_owned()
+    }
+}
+
 pub struct Staged {
     _directory: TempDir,
     pub file: PathBuf,
     pub name: String,
+}
+
+pub struct PlaylistEntry {
+    pub id: String,
+    pub title: String,
+}
+
+pub struct PlaylistData {
+    pub title: String,
+    pub entries: Vec<PlaylistEntry>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -158,7 +189,29 @@ pub fn playlist_id(input: &str) -> Option<String> {
         .then(|| id.into_owned())
 }
 
-pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<Vec<String>, JobError> {
+pub fn video_title(id: &str, cancel: &AtomicBool) -> Result<String, JobError> {
+    let mut command = youtube_command();
+    command
+        .args([
+            "--no-playlist",
+            "--skip-download",
+            "--no-colors",
+            "--print",
+            "%(title)j",
+            "--use-extractors",
+            "Youtube",
+            "--",
+        ])
+        .arg(format!("https://www.youtube.com/watch?v={id}"));
+    let output = run(&mut command, cancel, JobError::Download, |_| {})?;
+    output
+        .lines()
+        .find_map(|line| serde_json::from_str::<String>(line).ok())
+        .filter(|title| !title.trim().is_empty())
+        .ok_or(JobError::Download)
+}
+
+pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<PlaylistData, JobError> {
     let mut command = youtube_command();
     command
         .args([
@@ -169,26 +222,46 @@ pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<Vec<String>, Jo
             "5000",
             "--no-colors",
             "--print",
-            "%(id)s",
+            "%(id)s\t%(title)j\t%(playlist_title)j",
             "--use-extractors",
             "youtube:tab,youtube",
             "--",
         ])
         .arg(format!("https://www.youtube.com/playlist?list={id}"));
-    let entries = Mutex::new(Vec::new());
+    let data = Mutex::new((None::<String>, Vec::<PlaylistEntry>::new()));
     run(&mut command, cancel, JobError::Download, |line| {
-        if valid_video_id(line) {
-            entries
-                .lock()
-                .expect("playlist entries")
-                .push(line.to_owned());
+        let mut fields = line.splitn(3, '\t');
+        let Some(video_id) = fields.next() else {
+            return;
+        };
+        if !valid_video_id(video_id) {
+            return;
         }
+        let title = fields
+            .next()
+            .and_then(|value| serde_json::from_str::<String>(value).ok())
+            .unwrap_or_else(|| format!("YouTube-{video_id}"));
+        let playlist_title = fields
+            .next()
+            .and_then(|value| serde_json::from_str::<String>(value).ok())
+            .filter(|value| !value.trim().is_empty());
+        let mut data = data.lock().expect("playlist metadata");
+        if data.0.is_none() {
+            data.0 = playlist_title;
+        }
+        data.1.push(PlaylistEntry {
+            id: video_id.to_owned(),
+            title,
+        });
     })?;
-    let entries = entries.into_inner().expect("playlist entries");
+    let (title, entries) = data.into_inner().expect("playlist metadata");
     if entries.is_empty() {
         return Err(JobError::EmptyPlaylist);
     }
-    Ok(entries)
+    Ok(PlaylistData {
+        title: title.unwrap_or_else(|| format!("YouTube-{id}")),
+        entries,
+    })
 }
 
 fn youtube_command() -> Command {
@@ -295,7 +368,7 @@ pub fn download(
         .map_err(io_error)?;
     let mut command = youtube_command();
     let selector = match format {
-        Format::Mp4 => "bv[vcodec^=avc1]+ba[acodec^=mp4a]/b[vcodec^=avc1][acodec^=mp4a]/bv+ba/b",
+        Format::Mp4 => "bv[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=1080][vcodec^=avc1][acodec^=mp4a]/bv[height<=1080]+ba/b[height<=1080]",
         Format::Mp3 => "ba/b",
     };
     command
@@ -429,7 +502,7 @@ fn convert(
                 "-c:a",
                 "libmp3lame",
                 "-q:a",
-                "2",
+                "0",
                 "-threads",
                 "1",
             ]);
@@ -589,6 +662,19 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sanitizes_youtube_titles_for_safe_paths() {
+        assert_eq!(
+            safe_filename_component("  Best Beatles Songs  ", "fallback"),
+            "Best Beatles Songs"
+        );
+        assert_eq!(
+            safe_filename_component("../Hey/Jude", "fallback"),
+            "-Hey-Jude"
+        );
+        assert_eq!(safe_filename_component("...", "fallback"), "fallback");
+    }
 
     #[test]
     fn recognizes_youtube_playlist_and_watch_links() {
