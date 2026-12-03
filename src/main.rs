@@ -1,4 +1,5 @@
 mod media;
+mod playlist;
 mod portal;
 mod updates;
 
@@ -18,12 +19,18 @@ use std::{
 static ALLOCATOR: std::alloc::System = std::alloc::System;
 
 enum Event {
-    Choosing,
+    PlaylistItem(usize, usize),
     Working(&'static str),
     Progress(f32),
-    Complete,
+    Complete(String),
     Failed(JobError, Option<Staged>),
     Updates([String; 2]),
+}
+
+enum Job {
+    Video(String, Format),
+    Playlist(String, Format),
+    Retry(Staged),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,6 +47,7 @@ struct App {
     phase: Phase,
     status: String,
     progress: Option<f32>,
+    playlist_item: Option<(usize, usize)>,
     retry: Option<Staged>,
     cancel: Arc<AtomicBool>,
     updates: Option<[String; 2]>,
@@ -58,6 +66,7 @@ impl App {
             phase: Phase::Idle,
             status: String::new(),
             progress: None,
+            playlist_item: None,
             retry: None,
             cancel: Arc::new(AtomicBool::new(false)),
             updates: None,
@@ -74,44 +83,60 @@ impl App {
     }
 
     fn start(&mut self, ctx: egui::Context, retry: bool) {
-        let staged = if retry { self.retry.take() } else { None };
-        let request = if staged.is_none() {
-            match media::video_id(&self.url) {
-                Some(id) => Some((id, self.format)),
-                None => {
-                    self.status = "Enter a YouTube video, Shorts, or youtu.be link.".into();
-                    return;
-                }
-            }
+        let job = if retry {
+            let Some(staged) = self.retry.take() else {
+                return;
+            };
+            Job::Retry(staged)
+        } else if let Some(id) = media::playlist_id(&self.url) {
+            Job::Playlist(id, self.format)
+        } else if let Some(id) = media::video_id(&self.url) {
+            Job::Video(id, self.format)
         } else {
-            None
+            self.status = "Enter a YouTube video, Shorts, or playlist link.".into();
+            return;
         };
-        let name = match (&request, &staged) {
-            (Some((id, format)), _) => format!("YouTube-{id}.{}", format.extension()),
-            (_, Some(staged)) => staged.name.clone(),
-            _ => unreachable!(),
+        let name = match &job {
+            Job::Video(id, format) => Some(format!("YouTube-{id}.{}", format.extension())),
+            Job::Playlist(_, _) => None,
+            Job::Retry(staged) => Some(staged.name.clone()),
         };
 
         self.retry = None;
         self.phase = Phase::Choosing;
-        self.status = "Choose where to save the file.".into();
+        self.status = if name.is_some() {
+            "Choose where to save the file."
+        } else {
+            "Choose a folder for the playlist."
+        }
+        .into();
         self.progress = None;
+        self.playlist_item = None;
         self.cancel = Arc::new(AtomicBool::new(false));
         let cancel = Arc::clone(&self.cancel);
         let tx = self.tx.clone();
         thread::spawn(move || {
             let notify = |event| Self::send_event(&tx, &ctx, event);
-            notify(Event::Choosing);
-            let destination = match portal::choose(&name) {
+            let destination = match portal::choose(name.as_deref(), &cancel) {
                 Ok(path) => path,
                 Err(error) => {
+                    let staged = match job {
+                        Job::Retry(staged) => Some(staged),
+                        _ => None,
+                    };
                     notify(Event::Failed(error, staged));
                     return;
                 }
             };
-            let staged = match (request, staged) {
-                (Some((id, format)), _) => {
-                    match media::download(&id, format, name, &cancel, &notify) {
+            let staged = match job {
+                Job::Video(id, format) => {
+                    match media::download(
+                        &id,
+                        format,
+                        name.expect("video filename"),
+                        &cancel,
+                        &notify,
+                    ) {
                         Ok(staged) => staged,
                         Err(error) => {
                             notify(Event::Failed(error, None));
@@ -119,16 +144,19 @@ impl App {
                         }
                     }
                 }
-                (_, Some(staged)) => staged,
-                _ => unreachable!(),
+                Job::Playlist(id, format) => {
+                    playlist::download(&id, format, &destination, &cancel, &notify);
+                    return;
+                }
+                Job::Retry(staged) => staged,
             };
             if cancel.load(Ordering::Relaxed) {
-                notify(Event::Failed(JobError::Cancelled, None));
+                notify(Event::Failed(JobError::Cancelled, Some(staged)));
                 return;
             }
             notify(Event::Working("Saving"));
             match portal::save(&staged.file, &destination) {
-                Ok(()) => notify(Event::Complete),
+                Ok(()) => notify(Event::Complete("Saved.".into())),
                 Err(error) => notify(Event::Failed(error, Some(staged))),
             }
         });
@@ -137,7 +165,7 @@ impl App {
     fn handle_events(&mut self) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
-                Event::Choosing => self.phase = Phase::Choosing,
+                Event::PlaylistItem(current, total) => self.playlist_item = Some((current, total)),
                 Event::Working(label) => {
                     self.phase = if label == "Saving" {
                         Phase::Saving
@@ -148,14 +176,16 @@ impl App {
                     self.progress = None;
                 }
                 Event::Progress(value) => self.progress = Some(value),
-                Event::Complete => {
+                Event::Complete(message) => {
                     self.phase = Phase::Idle;
                     self.progress = None;
-                    self.status = "Saved.".into();
+                    self.playlist_item = None;
+                    self.status = message;
                 }
                 Event::Failed(error, staged) => {
                     self.phase = Phase::Idle;
                     self.progress = None;
+                    self.playlist_item = None;
                     self.status = error.to_string();
                     self.retry = staged;
                 }
@@ -169,15 +199,17 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        egui::Color32::from_rgb(12, 12, 12).to_normalized_gamma_f32()
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.handle_events();
         let ctx = ui.ctx().clone();
-        if ui.input(|input| input.viewport().close_requested())
-            && matches!(self.phase, Phase::Working | Phase::Saving)
-        {
+        if ui.input(|input| input.viewport().close_requested()) && self.phase != Phase::Idle {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.close_pending = true;
-            if self.phase == Phase::Working {
+            if self.phase != Phase::Saving {
                 self.cancel.store(true, Ordering::Relaxed);
                 self.status = "Canceling…".into();
             }
@@ -206,7 +238,7 @@ impl eframe::App for App {
                     self.start(ctx.clone(), false);
                 }
             });
-            if self.phase == Phase::Working
+            if matches!(self.phase, Phase::Choosing | Phase::Working)
                 && ui
                     .add_enabled(
                         !self.cancel.load(Ordering::Relaxed),
@@ -218,6 +250,9 @@ impl eframe::App for App {
                 self.status = "Canceling…".into();
             }
         });
+        if let Some((current, total)) = self.playlist_item {
+            ui.label(format!("Playlist video {current} of {total}"));
+        }
         if !self.status.is_empty() {
             ui.label(&self.status);
         }
@@ -273,6 +308,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("io.github.tubesave.TubeSave")
+            .with_transparent(false)
             .with_inner_size([540.0, 360.0])
             .with_min_inner_size([360.0, 340.0]),
         renderer: eframe::Renderer::Glow,

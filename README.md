@@ -5,6 +5,13 @@ video link, select MP4 or MP3, and select Download. The KDE save dialog asks
 where to save each download. The suggested name contains the YouTube video ID.
 You can rename it in the dialog.
 
+To download a playlist, paste its YouTube **Share playlist** link
+(`youtube.com/playlist?list=…`). Choose a folder once. Tube Save creates a
+separate subfolder and saves numbered MP4 or MP3 files in playlist order, up to
+5,000 entries. Videos that are unavailable individually are skipped. A watch
+link still downloads one video. The app reports any skipped videos or errors
+and keeps the files already saved if you cancel.
+
 ## Install on x86_64 Linux
 
 Install Flatpak and your distribution's KDE desktop portal
@@ -23,7 +30,7 @@ grants access to the selected document. KDE may create an empty destination
 when the dialog is confirmed. Downloads stage in the app's private cache,
 then the completed file is copied to the selected destination. A filesystem
 failure during this final copy can leave a partial destination. Use **Save
-again** to retry from the complete staging file while the app is open.
+again** to retry a single video from the complete staging file while the app is open.
 
 ## Build and update
 
@@ -35,7 +42,9 @@ See [SOURCES.md](SOURCES.md) for all bundled media dependencies.
 
 **Check yt-dlp and FFmpeg updates** compares the bundled versions with the
 latest stable releases from the yt-dlp GitHub API and the official FFmpeg
-download page. It makes both requests on demand. To update the package, change
+download page. The app contacts these sites only when you click the update
+button. It contacts YouTube only after you start a download and choose its
+destination. To update the package, change
 the release URLs and checksums in the manifest and the versions in
 `versions.json`, rebuild, and install the new bundle.
 

@@ -5,7 +5,10 @@ use std::{
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -37,6 +40,8 @@ pub struct Staged {
 pub enum JobError {
     Cancelled,
     Portal,
+    PortalTimeout,
+    EmptyPlaylist,
     Destination,
     Storage,
     Space,
@@ -64,11 +69,13 @@ impl fmt::Display for JobError {
         f.write_str(match self {
             Self::Cancelled => "Canceled.",
             Self::Portal => "The desktop save dialog failed. Check that the KDE file chooser portal is running.",
-            Self::Destination => "KDE did not return a writable local file through the document portal. Choose another destination.",
+            Self::PortalTimeout => "The save dialog did not respond. Try again.",
+            Self::EmptyPlaylist => "The playlist has no available videos.",
+            Self::Destination => "KDE did not return a local destination through the document portal. Choose another destination.",
             Self::Storage => "The app could not create or read its private working files.",
             Self::Space => "The app ran out of private storage while preparing the download.",
-            Self::Save => "The selected file could not be written. The download is ready to save again.",
-            Self::SaveSpace => "The destination is out of space or over quota. The download is ready to save again.",
+            Self::Save => "The selected destination could not be written.",
+            Self::SaveSpace => "The destination is out of space or over quota.",
             Self::MissingTool => "A bundled media tool could not start. Reinstall the Flatpak.",
             Self::IpChallenge => "YouTube asked this connection to verify it is human. YouTube may be limiting your IP address.",
             Self::RateLimit => "YouTube rate-limited this connection (HTTP 429). Try again later.",
@@ -88,7 +95,7 @@ impl fmt::Display for JobError {
     }
 }
 
-pub fn video_id(input: &str) -> Option<String> {
+fn youtube_url(input: &str) -> Option<Url> {
     let url = Url::parse(input.trim()).ok()?;
     if !matches!(url.scheme(), "http" | "https")
         || !url.username().is_empty()
@@ -97,6 +104,11 @@ pub fn video_id(input: &str) -> Option<String> {
     {
         return None;
     }
+    Some(url)
+}
+
+pub fn video_id(input: &str) -> Option<String> {
+    let url = youtube_url(input)?;
     let parts: Vec<_> = url.path_segments()?.collect();
     let id = match (url.host_str()?, parts.as_slice()) {
         ("youtu.be", [id] | [id, ""]) => (*id).into(),
@@ -115,11 +127,83 @@ pub fn video_id(input: &str) -> Option<String> {
         | ("youtube-nocookie.com" | "www.youtube-nocookie.com", ["embed", id]) => (*id).into(),
         _ => return None,
     };
-    (id.len() == 11
-        && id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')))
-    .then_some(id)
+    valid_video_id(&id).then_some(id)
+}
+
+fn valid_video_id(id: &str) -> bool {
+    id.len() == 11 && identifier_chars(id)
+}
+
+fn identifier_chars(id: &str) -> bool {
+    id.bytes()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+}
+
+pub fn playlist_id(input: &str) -> Option<String> {
+    let url = youtube_url(input)?;
+    if !matches!(
+        url.host_str()?,
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com"
+    ) || url.path() != "/playlist"
+    {
+        return None;
+    }
+    let mut ids = url.query_pairs().filter(|(key, _)| key == "list");
+    let id = ids.next()?.1;
+    (ids.next().is_none() && (2..=128).contains(&id.len()) && identifier_chars(&id))
+        .then(|| id.into_owned())
+}
+
+pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<Vec<String>, JobError> {
+    let mut command = youtube_command();
+    command
+        .args([
+            "--flat-playlist",
+            "--yes-playlist",
+            "--skip-download",
+            "--playlist-end",
+            "5000",
+            "--no-colors",
+            "--print",
+            "%(id)s",
+            "--use-extractors",
+            "YoutubeTab,Youtube",
+            "--",
+        ])
+        .arg(format!("https://www.youtube.com/playlist?list={id}"));
+    let entries = Mutex::new(Vec::new());
+    run(&mut command, cancel, JobError::Download, |line| {
+        if valid_video_id(line) {
+            entries
+                .lock()
+                .expect("playlist entries")
+                .push(line.to_owned());
+        }
+    })?;
+    let entries = entries.into_inner().expect("playlist entries");
+    if entries.is_empty() {
+        return Err(JobError::EmptyPlaylist);
+    }
+    Ok(entries)
+}
+
+fn youtube_command() -> Command {
+    let mut command = Command::new(helper("yt-dlp/yt-dlp"));
+    command.args([
+        "--ignore-config",
+        "--no-plugin-dirs",
+        "--no-remote-components",
+        "--no-cache-dir",
+        "--no-js-runtimes",
+        "--socket-timeout",
+        "15",
+        "--retries",
+        "2",
+    ]);
+    command
+        .arg("--js-runtimes")
+        .arg(format!("deno:{}", helper("deno").display()));
+    command
 }
 
 fn classify(line: &str) -> Option<JobError> {
@@ -205,7 +289,7 @@ pub fn download(
         .prefix("job-")
         .tempdir_in(directory)
         .map_err(io_error)?;
-    let mut command = Command::new(helper("yt-dlp/yt-dlp"));
+    let mut command = youtube_command();
     let selector = match format {
         Format::Mp4 => "bv[vcodec^=avc1]+ba[acodec^=mp4a]/b[vcodec^=avc1][acodec^=mp4a]/bv+ba/b",
         Format::Mp3 => "ba/b",
@@ -214,10 +298,6 @@ pub fn download(
         .current_dir(directory.path())
         .env("TMPDIR", directory.path())
         .args([
-            "--ignore-config",
-            "--no-plugin-dirs",
-            "--no-remote-components",
-            "--no-cache-dir",
             "--no-playlist",
             "--no-mtime",
             "--no-colors",
@@ -229,11 +309,6 @@ pub fn download(
             "download:tubesave:%(progress._percent_str)s",
             "--use-extractors",
             "Youtube",
-            "--no-js-runtimes",
-            "--socket-timeout",
-            "15",
-            "--retries",
-            "2",
             "--fragment-retries",
             "2",
             "--downloader",
@@ -249,8 +324,6 @@ pub fn download(
             "--format",
             selector,
         ])
-        .arg("--js-runtimes")
-        .arg(format!("deno:{}", helper("deno").display()))
         .arg("--ffmpeg-location")
         .arg(helper("ffmpeg"))
         .arg("--")
@@ -512,6 +585,30 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_only_explicit_youtube_playlist_links() {
+        let list = "PLabc_XYZ-123";
+        for host in [
+            "youtube.com",
+            "www.youtube.com",
+            "m.youtube.com",
+            "music.youtube.com",
+        ] {
+            let url = format!("https://{host}/playlist?list={list}&si=ignored");
+            assert_eq!(playlist_id(&url).as_deref(), Some(list));
+        }
+        for url in [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc",
+            "https://youtube.com.evil.example/playlist?list=PLabc",
+            "https://youtube.com/playlist?list=PLabc&list=PLxyz",
+            "https://youtube.com/playlist?list=PL%2Fabc",
+            "https://youtube.com/playlist?list=PL%0Aabc",
+            "https://youtube.com:444/playlist?list=PLabc",
+        ] {
+            assert_eq!(playlist_id(url), None);
+        }
+    }
 
     #[test]
     fn restricts_urls_to_single_youtube_videos() {
