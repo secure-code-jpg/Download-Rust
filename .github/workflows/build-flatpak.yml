@@ -22,10 +22,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-      - name: Check out source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: main
+      - name: Download source archive
+        run: |
+          curl --fail --location --retry 3 \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/main" \
+            | tar --extract --gzip --strip-components=1
 
       - name: Install Flatpak build tools
         run: |
