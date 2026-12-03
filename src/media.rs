@@ -141,12 +141,16 @@ fn identifier_chars(id: &str) -> bool {
 
 pub fn playlist_id(input: &str) -> Option<String> {
     let url = youtube_url(input)?;
-    if !matches!(
-        url.host_str()?,
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com"
-    ) || url.path() != "/playlist"
-    {
-        return None;
+    match (url.host_str()?, url.path()) {
+        (
+            "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com",
+            "/playlist" | "/playlist/",
+        ) => {}
+        (
+            "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be",
+            _,
+        ) if video_id(input).is_some() => {}
+        _ => return None,
     }
     let mut ids = url.query_pairs().filter(|(key, _)| key == "list");
     let id = ids.next()?.1;
@@ -167,7 +171,7 @@ pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<Vec<String>, Jo
             "--print",
             "%(id)s",
             "--use-extractors",
-            "YoutubeTab,Youtube",
+            "youtube:tab,youtube",
             "--",
         ])
         .arg(format!("https://www.youtube.com/playlist?list={id}"));
@@ -587,7 +591,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn recognizes_only_explicit_youtube_playlist_links() {
+    fn recognizes_youtube_playlist_and_watch_links() {
         let list = "PLabc_XYZ-123";
         for host in [
             "youtube.com",
@@ -599,7 +603,18 @@ mod tests {
             assert_eq!(playlist_id(&url).as_deref(), Some(list));
         }
         for url in [
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc&index=3",
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc",
+            "https://youtu.be/dQw4w9WgXcQ?list=PLabc&si=ignored",
+            "https://m.youtube.com/playlist/?list=PLabc",
+        ] {
+            assert_eq!(playlist_id(url).as_deref(), Some("PLabc"));
+        }
+        for url in [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=invalid&list=PLabc",
+            "https://www.youtube.com/redirect?v=dQw4w9WgXcQ&list=PLabc",
+            "https://youtu.be/dQw4w9WgXcQ?list=PLabc&list=PLxyz",
             "https://youtube.com.evil.example/playlist?list=PLabc",
             "https://youtube.com/playlist?list=PLabc&list=PLxyz",
             "https://youtube.com/playlist?list=PL%2Fabc",

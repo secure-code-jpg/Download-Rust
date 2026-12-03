@@ -51,7 +51,9 @@ pub fn download(
                 | JobError::Live
                 | JobError::Unavailable
                 | JobError::NoFormats
-                | JobError::Conversion),
+                | JobError::Conversion
+                | JobError::Forbidden
+                | JobError::Download),
             ) => {
                 skipped += 1;
                 first_skip.get_or_insert(error);

@@ -5,12 +5,13 @@ video link, select MP4 or MP3, and select Download. The KDE save dialog asks
 where to save each download. The suggested name contains the YouTube video ID.
 You can rename it in the dialog.
 
-To download a playlist, paste its YouTube **Share playlist** link
-(`youtube.com/playlist?list=…`). Choose a folder once. Tube Save creates a
-separate subfolder and saves numbered MP4 or MP3 files in playlist order, up to
-5,000 entries. Videos that are unavailable individually are skipped. A watch
-link still downloads one video. The app reports any skipped videos or errors
-and keeps the files already saved if you cancel.
+To download a playlist, paste its YouTube **Share playlist** link or copy the
+link while playing a track in the playlist. Links that contain a playlist ID
+download the playlist from the beginning. Choose a folder once. Tube Save
+creates a separate subfolder and saves numbered MP4 or MP3 files in playlist
+order, up to 5,000 entries. Videos that fail individually are skipped. The app
+reports any skipped videos or errors and keeps files already saved if you
+cancel. Use a watch link without the `list` parameter for a single video.
 
 ## Install on x86_64 Linux
 
