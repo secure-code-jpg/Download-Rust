@@ -106,20 +106,23 @@ impl App {
         let tx = self.tx.clone();
         thread::spawn(move || {
             let notify = |event| Self::send_event(&tx, &ctx, event);
-            let name = match &job {
-                Job::Video(id, format) => match media::video_title(id, &cancel) {
-                    Ok(title) => Some(format!(
-                        "{}.{}",
-                        media::safe_filename_component(&title, &format!("YouTube-{id}")),
-                        format.extension()
-                    )),
+            let (name, prepared) = match &job {
+                Job::Video(id, format) => match media::prepare_video(id, &cancel) {
+                    Ok(video) => {
+                        let name = format!(
+                            "{}.{}",
+                            media::safe_filename_component(&video.title, &format!("YouTube-{id}")),
+                            format.extension()
+                        );
+                        (Some(name), Some(video))
+                    }
                     Err(error) => {
                         notify(Event::Failed(error, None));
                         return;
                     }
                 },
-                Job::Playlist(_, _) => None,
-                Job::Retry(staged) => Some(staged.name.clone()),
+                Job::Playlist(_, _) => (None, None),
+                Job::Retry(staged) => (Some(staged.name.clone()), None),
             };
             let destination = match portal::choose(name.as_deref(), &cancel) {
                 Ok(path) => path,
@@ -138,6 +141,7 @@ impl App {
                         &id,
                         format,
                         name.expect("video filename"),
+                        prepared,
                         &cancel,
                         &notify,
                     ) {

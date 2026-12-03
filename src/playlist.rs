@@ -43,17 +43,14 @@ pub fn download(
     for (index, entry) in playlist.entries.into_iter().enumerate() {
         let number = index + 1;
         notify(Event::PlaylistItem(number, total));
-        let base = media::safe_filename_component(
-            &entry.title,
-            &format!("YouTube-{}", entry.id),
-        );
+        let base = media::safe_filename_component(&entry.title, &format!("YouTube-{}", entry.id));
         let mut name = format!("{base}.{}", format.extension());
         let mut suffix = 2usize;
         while !used_names.insert(name.to_lowercase()) {
             name = format!("{base} ({suffix}).{}", format.extension());
             suffix += 1;
         }
-        let staged = match media::download(&entry.id, format, name, cancel, notify) {
+        let staged = match media::download(&entry.id, format, name, None, cancel, notify) {
             Ok(staged) => staged,
             Err(
                 error @ (JobError::Private

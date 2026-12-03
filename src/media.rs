@@ -51,6 +51,11 @@ pub fn safe_filename_component(value: &str, fallback: &str) -> String {
     }
 }
 
+pub struct PreparedVideo {
+    directory: TempDir,
+    pub title: String,
+}
+
 pub struct Staged {
     _directory: TempDir,
     pub file: PathBuf,
@@ -189,26 +194,34 @@ pub fn playlist_id(input: &str) -> Option<String> {
         .then(|| id.into_owned())
 }
 
-pub fn video_title(id: &str, cancel: &AtomicBool) -> Result<String, JobError> {
+pub fn prepare_video(id: &str, cancel: &AtomicBool) -> Result<PreparedVideo, JobError> {
+    let directory = job_directory()?;
     let mut command = youtube_command();
     command
+        .current_dir(directory.path())
+        .env("TMPDIR", directory.path())
         .args([
             "--no-playlist",
             "--skip-download",
+            "--no-simulate",
             "--no-colors",
+            "--write-info-json",
+            "--output",
+            "source.%(ext)s",
             "--print",
-            "%(title)j",
+            "before_dl:%(title)j",
             "--use-extractors",
             "Youtube",
             "--",
         ])
         .arg(format!("https://www.youtube.com/watch?v={id}"));
     let output = run(&mut command, cancel, JobError::Download, |_| {})?;
-    output
+    let title = output
         .lines()
         .find_map(|line| serde_json::from_str::<String>(line).ok())
         .filter(|title| !title.trim().is_empty())
-        .ok_or(JobError::Download)
+        .ok_or(JobError::Download)?;
+    Ok(PreparedVideo { directory, title })
 }
 
 pub fn playlist_entries(id: &str, cancel: &AtomicBool) -> Result<PlaylistData, JobError> {
@@ -352,23 +365,36 @@ fn io_error(error: std::io::Error) -> JobError {
     }
 }
 
+fn job_directory() -> Result<TempDir, JobError> {
+    let cache = env::var_os("XDG_CACHE_HOME").ok_or(JobError::Storage)?;
+    let directory = PathBuf::from(cache).join("tube-save");
+    fs::create_dir_all(&directory).map_err(io_error)?;
+    tempfile::Builder::new()
+        .prefix("job-")
+        .tempdir_in(directory)
+        .map_err(io_error)
+}
+
 pub fn download(
     id: &str,
     format: Format,
     name: String,
+    prepared: Option<PreparedVideo>,
     cancel: &AtomicBool,
     notify: &(impl Fn(Event) + Sync),
 ) -> Result<Staged, JobError> {
-    let cache = env::var_os("XDG_CACHE_HOME").ok_or(JobError::Storage)?;
-    let directory = PathBuf::from(cache).join("tube-save");
-    fs::create_dir_all(&directory).map_err(io_error)?;
-    let directory = tempfile::Builder::new()
-        .prefix("job-")
-        .tempdir_in(directory)
-        .map_err(io_error)?;
+    let metadata_path = prepared
+        .as_ref()
+        .map(|video| video.directory.path().join("source.info.json"));
+    let directory = match prepared {
+        Some(video) => video.directory,
+        None => job_directory()?,
+    };
     let mut command = youtube_command();
     let selector = match format {
-        Format::Mp4 => "bv[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=1080][vcodec^=avc1][acodec^=mp4a]/bv[height<=1080]+ba/b[height<=1080]",
+        Format::Mp4 => {
+            "bv[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=1080][vcodec^=avc1][acodec^=mp4a]/bv[height<=1080]+ba/b[height<=1080]"
+        }
         Format::Mp3 => "ba/b",
     };
     command
@@ -402,9 +428,21 @@ pub fn download(
             selector,
         ])
         .arg("--ffmpeg-location")
-        .arg(helper("ffmpeg"))
-        .arg("--")
-        .arg(format!("https://www.youtube.com/watch?v={id}"));
+        .arg(helper("ffmpeg"));
+    if let Some(path) = metadata_path.as_ref().filter(|path| {
+        fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0)
+    }) {
+        // Raise download errors so yt-dlp can retry with the original URL
+        // if the saved media URLs have expired while the picker was open.
+        command
+            .arg("--abort-on-error")
+            .arg("--load-info-json")
+            .arg(path);
+    } else {
+        command
+            .arg("--")
+            .arg(format!("https://www.youtube.com/watch?v={id}"));
+    }
 
     notify(Event::Working("Downloading from YouTube"));
     let log = run(&mut command, cancel, JobError::Download, |line| {
@@ -416,7 +454,11 @@ pub fn download(
         {
             notify(Event::Progress((value / 100.0).clamp(0.0, 1.0)));
         }
-    })?;
+    });
+    if let Some(path) = metadata_path {
+        let _ = fs::remove_file(path);
+    }
+    let log = log?;
     let input = downloaded_file(directory.path()).map_err(|error| {
         if error == JobError::NoFormats
             && log
@@ -639,15 +681,20 @@ fn run(
                 let _ = child.wait();
                 break Err(JobError::Cancelled);
             }
-            match child.try_wait() {
-                Ok(Some(status)) => break Ok(status),
-                Ok(None) => thread::sleep(Duration::from_millis(100)),
-                Err(_) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break Err(JobError::Download);
+            // Keep the leader unreaped until its descendants release both pipes, so
+            // cancellation can still signal the process group if a descendant stalls.
+            if output.is_finished() && errors.is_finished() {
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(status),
+                    Ok(None) => {}
+                    Err(_) => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break Err(JobError::Download);
+                    }
                 }
             }
+            thread::sleep(Duration::from_millis(100));
         };
         let (output, stdout_error) = output.join().expect("stdout reader");
         let stderr_error = errors.join().expect("stderr reader");
@@ -747,6 +794,33 @@ mod tests {
             classify("HTTP Error 403: Forbidden"),
             Some(JobError::Forbidden)
         );
+    }
+
+    #[test]
+    fn cancels_after_helper_exits_with_an_open_output_pipe() {
+        let cancel = AtomicBool::new(false);
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+        let (result_tx, result_rx) = std::sync::mpsc::channel();
+        thread::scope(|scope| {
+            let cancel = &cancel;
+            scope.spawn(move || {
+                let mut command = Command::new("/bin/sh");
+                command.args(["-c", "sleep 4 & printf 'ready\n'"]);
+                let result = run(&mut command, cancel, JobError::Download, |line| {
+                    if line == "ready" {
+                        let _ = ready_tx.send(());
+                    }
+                });
+                let _ = result_tx.send(result);
+            });
+            ready_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+            thread::sleep(Duration::from_millis(300));
+            cancel.store(true, Ordering::Relaxed);
+            assert_eq!(
+                result_rx.recv_timeout(Duration::from_secs(1)).unwrap(),
+                Err(JobError::Cancelled)
+            );
+        });
     }
 
     #[test]
