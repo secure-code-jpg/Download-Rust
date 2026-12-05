@@ -10,12 +10,15 @@ add_gpu() {
     ln -s "$root/pci/$2" "$root/sys/$1/device"
     ln -s /dev/null "$root/dev/$1"
 }
-software() {
-    configure_gpu "$root/sys" "$root/dev"
-    [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ]
-    [ "$GALLIUM_DRIVER" = llvmpipe ]
+reject() {
+    if configure_gpu "$root/sys" "$root/dev"; then
+        printf '%s\n' 'Unexpected GPU acceptance' >&2
+        exit 1
+    fi
     [ -z "${DRI_PRIME+x}" ]
     [ -z "${MESA_LOADER_DRIVER_OVERRIDE+x}" ]
+    [ -z "${LIBGL_ALWAYS_SOFTWARE+x}" ]
+    [ -z "${GALLIUM_DRIVER+x}" ]
 }
 intel() {
     configure_gpu "$root/sys" "$root/dev"
@@ -24,15 +27,16 @@ intel() {
     [ -z "${LIBGL_ALWAYS_SOFTWARE+x}" ]
     [ -z "${GALLIUM_DRIVER+x}" ]
 }
-software
+reject
 add_gpu renderD128 0000:01:00.0 0x1002
 add_gpu renderD129 0000:02:00.0 0x10de
 export DRI_PRIME=1 MESA_LOADER_DRIVER_OVERRIDE=radeonsi
-software
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+reject
 add_gpu renderD130 0000:00:02.0 0x8086
 intel
 rm "$root/dev/renderD128" "$root/dev/renderD129"
 intel
 rm "$root/dev/renderD130"
-software
+reject
 printf '%s\n' 'GPU policy tests passed.'

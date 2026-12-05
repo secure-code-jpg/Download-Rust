@@ -312,23 +312,58 @@ fn helper(name: &str) -> PathBuf {
     PathBuf::from(option_env!("PLAIN_DOWNLOAD_HELPER_DIR").unwrap_or("/app/lib/plain-download")).join(name)
 }
 
+fn cpu_vendor_allowed(ebx: u32, edx: u32, ecx: u32) -> bool {
+    ebx.to_le_bytes() == *b"Genu"
+        && edx.to_le_bytes() == *b"ineI"
+        && ecx.to_le_bytes() == *b"ntel"
+}
+
+#[cfg(target_arch = "x86_64")]
+fn intel_cpu() -> bool {
+    let vendor = std::arch::x86_64::__cpuid(0);
+    cpu_vendor_allowed(vendor.ebx, vendor.edx, vendor.ecx)
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn intel_cpu() -> bool {
+    false
+}
+
 fn renderer_allowed(vendor: &str, renderer: &str) -> bool {
     let intel = vendor == "Intel" || vendor.starts_with("Intel ");
     let mesa = vendor == "Mesa" || vendor == "Mesa/X.org";
-    (intel && (renderer.starts_with("Intel") || renderer.starts_with("Mesa Intel")))
-        || (mesa && (renderer.starts_with("Mesa Intel") || renderer.starts_with("llvmpipe")
-            || renderer.starts_with("softpipe") || renderer.starts_with("swrast")))
+    (intel && renderer.starts_with("Intel"))
+        || ((intel || mesa) && renderer.starts_with("Mesa Intel"))
 }
 
 #[cfg(test)]
-mod gpu_tests {
-    use super::renderer_allowed;
+mod hardware_tests {
+    use super::{cpu_vendor_allowed, renderer_allowed};
+
+    fn cpu_vendor(vendor: &[u8; 12]) -> bool {
+        cpu_vendor_allowed(
+            u32::from_le_bytes(vendor[0..4].try_into().unwrap()),
+            u32::from_le_bytes(vendor[4..8].try_into().unwrap()),
+            u32::from_le_bytes(vendor[8..12].try_into().unwrap()),
+        )
+    }
 
     #[test]
-    fn accepts_intel_and_software_only() {
+    fn accepts_only_intel_cpu() {
+        assert!(cpu_vendor(b"GenuineIntel"));
+        assert!(!cpu_vendor(b"AuthenticAMD"));
+        assert!(!cpu_vendor(b"HygonGenuine"));
+        assert!(!cpu_vendor(b"UnknownVendr"));
+    }
+
+    #[test]
+    fn accepts_only_intel_hardware_renderer() {
         assert!(renderer_allowed("Intel", "Mesa Intel(R) Graphics"));
         assert!(renderer_allowed("Mesa", "Mesa Intel(R) Graphics"));
-        assert!(renderer_allowed("Mesa/X.org", "llvmpipe (LLVM)"));
+        assert!(renderer_allowed("Intel", "Intel(R) Graphics"));
+        assert!(!renderer_allowed("Mesa/X.org", "llvmpipe (LLVM)"));
+        assert!(!renderer_allowed("Mesa", "softpipe"));
+        assert!(!renderer_allowed("Mesa", "swrast"));
         assert!(!renderer_allowed("AMD", "AMD Radeon"));
         assert!(!renderer_allowed("NVIDIA Corporation", "GeForce"));
         assert!(!renderer_allowed("Mesa", "zink"));
@@ -337,6 +372,10 @@ mod gpu_tests {
 }
 
 fn main() -> eframe::Result {
+    if !intel_cpu() {
+        eprintln!("Plain Download requires an Intel x86_64 CPU.");
+        std::process::exit(1);
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("io.github.secure_code_jpg.PlainDownload")
@@ -360,7 +399,7 @@ fn main() -> eframe::Result {
                 )
             };
             if !renderer_allowed(&vendor, &renderer) {
-                return Err(std::io::Error::other("Only Intel or Mesa software rendering is supported").into());
+                return Err(std::io::Error::other("Plain Download requires an Intel hardware OpenGL renderer").into());
             }
             Ok(Box::new(App::new()))
         }),

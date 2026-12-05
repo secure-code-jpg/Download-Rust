@@ -8,6 +8,7 @@
   <description>
     <p>Plain Download downloads individual YouTube videos and playlists on KDE Plasma Wayland. Paste a link, choose MP4 or MP3, and select a save location using the desktop file chooser.</p>
     <p>Playlists go into a new folder with numbered files in playlist order. The app shows download progress, lets you cancel, and checks for yt-dlp and FFmpeg updates on demand.</p>
+    <p>Requires an Intel x86_64 CPU and an Intel GPU supported by Mesa Iris. Software rendering and non-Intel hardware are not supported.</p>
   </description>
   <launchable type="desktop-id">io.github.secure_code_jpg.PlainDownload.desktop</launchable>
   <developer id="io.github.secure-code-jpg">

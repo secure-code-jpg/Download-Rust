@@ -19,9 +19,6 @@ intel_render_pci() (
 
 configure_gpu() {
     unset DRI_PRIME MESA_LOADER_DRIVER_OVERRIDE LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER
-    if intel=$(intel_render_pci "$1" "$2"); then
-        export DRI_PRIME="$intel" MESA_LOADER_DRIVER_OVERRIDE=iris
-    else
-        export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
-    fi
+    intel=$(intel_render_pci "$1" "$2") || return 1
+    export DRI_PRIME="$intel" MESA_LOADER_DRIVER_OVERRIDE=iris
 }

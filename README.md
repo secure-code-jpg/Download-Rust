@@ -13,7 +13,11 @@ order, up to 5,000 entries. Videos that fail individually are skipped. The app
 reports any skipped videos or errors and keeps files already saved if you
 cancel. Use a watch link without the `list` parameter for a single video.
 
-## Install on x86_64 Linux
+## Install on Intel x86_64 Linux
+
+An Intel x86_64 CPU and an Intel GPU supported by Mesa Iris are required.
+Non-Intel CPUs and GPUs and software OpenGL rendering are not supported.
+A mixed-GPU system can run the app only when the Intel GPU is selected.
 
 Install Flatpak and your distribution's KDE desktop portal
 (`xdg-desktop-portal-kde`) first. In a Plasma Wayland session, run:
@@ -62,17 +66,19 @@ the release URLs and checksums in the manifest and the versions in
 
 The app processes one video at a time. MP4 copies compatible H.264 and AAC
 streams. When conversion is needed, FFmpeg uses bounded software codec threads.
-The Flatpak launcher selects an exposed Intel PCI render node (vendor `0x8086`)
-for the OpenGL UI and selects Mesa's Intel Iris driver. When no suitable Intel
-render node is visible, it requests CPU rendering with llvmpipe. Older Intel
-hardware not supported by Iris may use Mesa's software fallback. The app rejects
-unexpected OpenGL renderers at startup. FFmpeg remains CPU-only.
+The application checks CPUID for the `GenuineIntel` CPU vendor before
+initializing the interface. The Flatpak launcher requires an exposed Intel PCI
+render node (vendor `0x8086`) and selects Mesa's Intel Iris driver. The application
+rejects non-Intel and software OpenGL renderers at startup. There is no software
+UI fallback. FFmpeg remains CPU-only and runs on the supported Intel CPU.
 
 Flatpak's DRI permission is not vendor-specific: other devices can still be
 visible inside the sandbox, and the host Wayland compositor may use another GPU.
 The launcher is an application rendering policy, not kernel-level GPU isolation.
-Direct developer runs bypass the launcher's device selection but retain the
-renderer check. Test the selection logic with `sh packaging/test-gpu-policy.sh`.
+Direct developer runs bypass device selection but retain the CPU and renderer
+checks. Virtual machines can report virtualized hardware identifiers. Test the
+GPU-selection logic with `sh packaging/test-gpu-policy.sh` and the vendor checks
+with `cargo test --locked`. Older Intel GPUs not supported by Iris may not work.
 
 Files are staged on disk so RAM does not scale with the download size. yt-dlp plugins, user config, cache, and remote
 JavaScript components are disabled.
