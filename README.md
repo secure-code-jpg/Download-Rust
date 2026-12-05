@@ -9,9 +9,15 @@ To download a playlist, paste its YouTube **Share playlist** link or copy the
 link while playing a track in the playlist. Links that contain a playlist ID
 download the playlist from the beginning. Choose a folder once. Plain Download
 creates a separate subfolder and saves numbered MP4 or MP3 files in playlist
-order, up to 5,000 entries. Videos that fail individually are skipped. The app
-reports any skipped videos or errors and keeps files already saved if you
-cancel. Use a watch link without the `list` parameter for a single video.
+order, up to 5,000 entries. Individual video failures, including IP challenges,
+HTTP 403/429, connection failures and unavailable videos, are skipped; the app
+continues with later entries. It pauses for 30 seconds after an IP challenge or
+HTTP 429, or two seconds after a network failure, before attempting the next
+video. A connection-wide block can still prevent all downloads or playlist
+discovery; no block is bypassed. Cancellation, missing tools and local storage
+or destination errors stop the job. The app reports saved and skipped videos
+and preserves files already saved. Use a watch link without the `list` parameter
+for a single video.
 
 ## Install on x86_64 Linux
 
@@ -60,8 +66,11 @@ the release URLs and checksums in the manifest and the versions in
 
 ## Resource use and hardened_malloc
 
-The app processes one video at a time. MP4 copies compatible H.264 and AAC
-streams. When conversion is needed, FFmpeg uses bounded software codec threads.
+The app keeps one network download active at a time. For playlists, local
+conversion and saving of the previous video overlap the next download, with
+at most two private staging directories active. MP4 copies compatible H.264
+and AAC streams. When conversion is needed, FFmpeg uses bounded software codec
+threads.
 The interface uses the system's OpenGL driver through Glow. Intel hardware is
 the development target, but no CPU or GPU vendor is blocked and no dedicated
 vendor-specific acceleration or driver selection is implemented. FFmpeg is
