@@ -62,8 +62,13 @@ the release URLs and checksums in the manifest and the versions in
 
 The app processes one video at a time. MP4 copies compatible H.264 and AAC
 streams. When conversion is needed, FFmpeg uses bounded software codec threads.
-DRI is available for UI rendering. Files are staged on disk so RAM does not
-scale with the download size. yt-dlp plugins, user config, cache, and remote
+The interface uses the system's OpenGL driver through Glow. Intel hardware is
+the development target, but no CPU or GPU vendor is blocked and no dedicated
+vendor-specific acceleration or driver selection is implemented. FFmpeg is
+built with hardware accelerators disabled and uses software codecs. No extra
+GPU SDKs or vendor-specific media libraries are required.
+
+Files are staged on disk so RAM does not scale with the download size. yt-dlp plugins, user config, cache, and remote
 JavaScript components are disabled.
 
 The Rust executable uses the system allocator and dynamic glibc. A
