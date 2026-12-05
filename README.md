@@ -62,8 +62,19 @@ the release URLs and checksums in the manifest and the versions in
 
 The app processes one video at a time. MP4 copies compatible H.264 and AAC
 streams. When conversion is needed, FFmpeg uses bounded software codec threads.
-DRI is available for UI rendering. Files are staged on disk so RAM does not
-scale with the download size. yt-dlp plugins, user config, cache, and remote
+The Flatpak launcher selects an exposed Intel PCI render node (vendor `0x8086`)
+for the OpenGL UI and selects Mesa's Intel Iris driver. When no suitable Intel
+render node is visible, it requests CPU rendering with llvmpipe. Older Intel
+hardware not supported by Iris may use Mesa's software fallback. The app rejects
+unexpected OpenGL renderers at startup. FFmpeg remains CPU-only.
+
+Flatpak's DRI permission is not vendor-specific: other devices can still be
+visible inside the sandbox, and the host Wayland compositor may use another GPU.
+The launcher is an application rendering policy, not kernel-level GPU isolation.
+Direct developer runs bypass the launcher's device selection but retain the
+renderer check. Test the selection logic with `sh packaging/test-gpu-policy.sh`.
+
+Files are staged on disk so RAM does not scale with the download size. yt-dlp plugins, user config, cache, and remote
 JavaScript components are disabled.
 
 The Rust executable uses the system allocator and dynamic glibc. A

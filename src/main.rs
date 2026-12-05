@@ -312,6 +312,30 @@ fn helper(name: &str) -> PathBuf {
     PathBuf::from(option_env!("PLAIN_DOWNLOAD_HELPER_DIR").unwrap_or("/app/lib/plain-download")).join(name)
 }
 
+fn renderer_allowed(vendor: &str, renderer: &str) -> bool {
+    let intel = vendor == "Intel" || vendor.starts_with("Intel ");
+    let mesa = vendor == "Mesa" || vendor == "Mesa/X.org";
+    (intel && (renderer.starts_with("Intel") || renderer.starts_with("Mesa Intel")))
+        || (mesa && (renderer.starts_with("Mesa Intel") || renderer.starts_with("llvmpipe")
+            || renderer.starts_with("softpipe") || renderer.starts_with("swrast")))
+}
+
+#[cfg(test)]
+mod gpu_tests {
+    use super::renderer_allowed;
+
+    #[test]
+    fn accepts_intel_and_software_only() {
+        assert!(renderer_allowed("Intel", "Mesa Intel(R) Graphics"));
+        assert!(renderer_allowed("Mesa", "Mesa Intel(R) Graphics"));
+        assert!(renderer_allowed("Mesa/X.org", "llvmpipe (LLVM)"));
+        assert!(!renderer_allowed("AMD", "AMD Radeon"));
+        assert!(!renderer_allowed("NVIDIA Corporation", "GeForce"));
+        assert!(!renderer_allowed("Mesa", "zink"));
+        assert!(!renderer_allowed("Mesa", "unknown"));
+    }
+}
+
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -322,5 +346,23 @@ fn main() -> eframe::Result {
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
-    eframe::run_native("Plain Download", options, Box::new(|_| Ok(Box::new(App::new()))))
+    eframe::run_native(
+        "Plain Download",
+        options,
+        Box::new(|cc| {
+            use eframe::glow::HasContext as _;
+            let gl = cc.gl.as_ref().ok_or_else(|| std::io::Error::other("OpenGL context unavailable"))?;
+            // SAFETY: eframe calls the app creator with its OpenGL context current.
+            let (vendor, renderer) = unsafe {
+                (
+                    gl.get_parameter_string(eframe::glow::VENDOR),
+                    gl.get_parameter_string(eframe::glow::RENDERER),
+                )
+            };
+            if !renderer_allowed(&vendor, &renderer) {
+                return Err(std::io::Error::other("Only Intel or Mesa software rendering is supported").into());
+            }
+            Ok(Box::new(App::new()))
+        }),
+    )
 }

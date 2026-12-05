@@ -5,7 +5,7 @@ export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PAT
 ./configure --prefix="$prefix" --pkg-config-flags=--static \
   --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
   --disable-autodetect --disable-network --disable-doc --disable-debug \
-  --disable-ffplay --disable-avdevice --disable-everything \
+  --disable-ffplay --disable-avdevice --disable-everything --disable-hwaccels \
   --enable-gpl --enable-version3 --enable-libx264 --enable-libmp3lame \
   --enable-protocol=file,pipe \
   --enable-demuxer=mov,matroska,mpegts,flv,ogg,aac,mp3,wav,concat \
