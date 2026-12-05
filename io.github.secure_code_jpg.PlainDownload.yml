@@ -97,19 +97,13 @@ modules:
     buildsystem: simple
     build-commands:
       - cargo build --release --frozen
-      - install -Dm755 target/release/plain-download /app/lib/plain-download/plain-download
-      - install -Dm755 launch.sh /app/bin/plain-download
-      - install -Dm644 gpu-policy.sh /app/lib/plain-download/gpu-policy.sh
+      - install -Dm755 target/release/plain-download /app/bin/plain-download
       - install -Dm644 io.github.secure_code_jpg.PlainDownload.desktop /app/share/applications/io.github.secure_code_jpg.PlainDownload.desktop
       - install -Dm644 io.github.secure_code_jpg.PlainDownload.metainfo.xml /app/share/metainfo/io.github.secure_code_jpg.PlainDownload.metainfo.xml
       - install -Dm644 io.github.secure_code_jpg.PlainDownload.png /app/share/icons/hicolor/128x128/apps/io.github.secure_code_jpg.PlainDownload.png
       - install -Dm644 LICENSE /app/share/licenses/plain-download/PlainDownload.txt
       - install -Dm644 SOURCES.md /app/share/licenses/plain-download/SOURCES.md
     sources:
-      - type: file
-        path: packaging/launch.sh
-      - type: file
-        path: packaging/gpu-policy.sh
       - type: file
         path: Cargo.toml
       - type: file
