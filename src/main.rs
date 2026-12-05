@@ -227,7 +227,7 @@ impl eframe::App for App {
         }
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.add_space(12.0);
-        ui.heading("Tube Save");
+        ui.heading("Plain Download");
         ui.label("YouTube link");
         let idle = self.phase == Phase::Idle;
         let response = ui.add_enabled(
@@ -309,18 +309,18 @@ impl Drop for App {
 }
 
 fn helper(name: &str) -> PathBuf {
-    PathBuf::from(option_env!("TUBE_SAVE_HELPER_DIR").unwrap_or("/app/lib/tube-save")).join(name)
+    PathBuf::from(option_env!("PLAIN_DOWNLOAD_HELPER_DIR").unwrap_or("/app/lib/plain-download")).join(name)
 }
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_app_id("io.github.tubesave.TubeSave")
+            .with_app_id("io.github.secure_code_jpg.PlainDownload")
             .with_transparent(false)
             .with_inner_size([540.0, 360.0])
             .with_min_inner_size([360.0, 340.0]),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
-    eframe::run_native("Tube Save", options, Box::new(|_| Ok(Box::new(App::new()))))
+    eframe::run_native("Plain Download", options, Box::new(|_| Ok(Box::new(App::new()))))
 }

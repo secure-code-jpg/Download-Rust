@@ -1,10 +1,10 @@
-app-id: io.github.tubesave.TubeSave
+app-id: io.github.secure_code_jpg.PlainDownload
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-command: tube-save
+command: plain-download
 appstream-compose: true
 finish-args:
   - --share=network
@@ -35,7 +35,7 @@ modules:
       - --enable-static
       - --disable-frontend
     post-install:
-      - install -Dm644 COPYING /app/share/licenses/tube-save/LAME.txt
+      - install -Dm644 COPYING /app/share/licenses/plain-download/LAME.txt
     sources:
       - type: archive
         url: https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
@@ -46,7 +46,7 @@ modules:
       - ./configure --prefix=/app --enable-static --enable-pic --disable-cli --disable-opencl
       - make -j"${FLATPAK_BUILDER_N_JOBS:-2}"
       - make install
-      - install -Dm644 COPYING /app/share/licenses/tube-save/x264.txt
+      - install -Dm644 COPYING /app/share/licenses/plain-download/x264.txt
     sources:
       - type: archive
         url: https://codeload.github.com/mirror/x264/tar.gz/31e19f92f00c7003fa115047ce50978bc98c3a0d
@@ -57,9 +57,9 @@ modules:
     build-commands:
       - sh configure-ffmpeg.sh /app
       - make -j"${FLATPAK_BUILDER_N_JOBS:-2}"
-      - install -Dm755 ffmpeg /app/lib/tube-save/ffmpeg
-      - install -Dm755 ffprobe /app/lib/tube-save/ffprobe
-      - install -Dm644 COPYING.GPLv3 /app/share/licenses/tube-save/FFmpeg.txt
+      - install -Dm755 ffmpeg /app/lib/plain-download/ffmpeg
+      - install -Dm755 ffprobe /app/lib/plain-download/ffprobe
+      - install -Dm644 COPYING.GPLv3 /app/share/licenses/plain-download/FFmpeg.txt
     sources:
       - type: archive
         url: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
@@ -71,8 +71,8 @@ modules:
     buildsystem: simple
     build-commands:
       - unzip -q yt-dlp_linux.zip -d extracted
-      - install -Dm755 extracted/yt-dlp_linux /app/lib/tube-save/yt-dlp/yt-dlp
-      - cp -a extracted/_internal /app/lib/tube-save/yt-dlp/
+      - install -Dm755 extracted/yt-dlp_linux /app/lib/plain-download/yt-dlp/yt-dlp
+      - cp -a extracted/_internal /app/lib/plain-download/yt-dlp/
     sources:
       - type: file
         url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip
@@ -82,8 +82,8 @@ modules:
     buildsystem: simple
     build-commands:
       - unzip -q deno-x86_64-unknown-linux-gnu.zip deno
-      - install -Dm755 deno /app/lib/tube-save/deno
-      - install -Dm644 deno-LICENSE.md /app/share/licenses/tube-save/Deno.md
+      - install -Dm755 deno /app/lib/plain-download/deno
+      - install -Dm644 deno-LICENSE.md /app/share/licenses/plain-download/Deno.md
     sources:
       - type: file
         url: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
@@ -92,17 +92,17 @@ modules:
         url: https://raw.githubusercontent.com/denoland/deno/v2.9.8/LICENSE.md
         dest-filename: deno-LICENSE.md
         sha256: f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588
-  - name: tube-save
+  - name: plain-download
     only-arches: [x86_64]
     buildsystem: simple
     build-commands:
       - cargo build --release --frozen
-      - install -Dm755 target/release/tube-save /app/bin/tube-save
-      - install -Dm644 io.github.tubesave.TubeSave.desktop /app/share/applications/io.github.tubesave.TubeSave.desktop
-      - install -Dm644 io.github.tubesave.TubeSave.metainfo.xml /app/share/metainfo/io.github.tubesave.TubeSave.metainfo.xml
-      - install -Dm644 io.github.tubesave.TubeSave.png /app/share/icons/hicolor/128x128/apps/io.github.tubesave.TubeSave.png
-      - install -Dm644 LICENSE /app/share/licenses/tube-save/TubeSave.txt
-      - install -Dm644 SOURCES.md /app/share/licenses/tube-save/SOURCES.md
+      - install -Dm755 target/release/plain-download /app/bin/plain-download
+      - install -Dm644 io.github.secure_code_jpg.PlainDownload.desktop /app/share/applications/io.github.secure_code_jpg.PlainDownload.desktop
+      - install -Dm644 io.github.secure_code_jpg.PlainDownload.metainfo.xml /app/share/metainfo/io.github.secure_code_jpg.PlainDownload.metainfo.xml
+      - install -Dm644 io.github.secure_code_jpg.PlainDownload.png /app/share/icons/hicolor/128x128/apps/io.github.secure_code_jpg.PlainDownload.png
+      - install -Dm644 LICENSE /app/share/licenses/plain-download/PlainDownload.txt
+      - install -Dm644 SOURCES.md /app/share/licenses/plain-download/SOURCES.md
     sources:
       - type: file
         path: Cargo.toml
@@ -115,11 +115,11 @@ modules:
       - type: file
         path: SOURCES.md
       - type: file
-        path: packaging/io.github.tubesave.TubeSave.desktop
+        path: packaging/io.github.secure_code_jpg.PlainDownload.desktop
       - type: file
-        path: packaging/io.github.tubesave.TubeSave.metainfo.xml
+        path: packaging/io.github.secure_code_jpg.PlainDownload.metainfo.xml
       - type: file
-        path: packaging/io.github.tubesave.TubeSave.png
+        path: packaging/io.github.secure_code_jpg.PlainDownload.png
       - type: dir
         path: src
         dest: src
