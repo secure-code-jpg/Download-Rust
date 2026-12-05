@@ -367,7 +367,7 @@ fn io_error(error: std::io::Error) -> JobError {
 
 fn job_directory() -> Result<TempDir, JobError> {
     let cache = env::var_os("XDG_CACHE_HOME").ok_or(JobError::Storage)?;
-    let directory = PathBuf::from(cache).join("tube-save");
+    let directory = PathBuf::from(cache).join("plain-download");
     fs::create_dir_all(&directory).map_err(io_error)?;
     tempfile::Builder::new()
         .prefix("job-")
@@ -409,7 +409,7 @@ pub fn download(
             "--progress-delta",
             "0.4",
             "--progress-template",
-            "download:tubesave:%(progress._percent_str)s",
+            "download:plaindownload:%(progress._percent_str)s",
             "--use-extractors",
             "Youtube",
             "--fragment-retries",
@@ -447,7 +447,7 @@ pub fn download(
     notify(Event::Working("Downloading from YouTube"));
     let log = run(&mut command, cancel, JobError::Download, |line| {
         if let Some(value) = line
-            .strip_prefix("tubesave:")
+            .strip_prefix("plaindownload:")
             .and_then(|value| value.trim().strip_suffix('%'))
             .and_then(|value| value.parse::<f32>().ok())
             .filter(|value| value.is_finite())
@@ -825,7 +825,7 @@ mod tests {
 
     #[test]
     fn ffmpeg_converts_test_clip_to_requested_formats() {
-        if option_env!("TUBE_SAVE_HELPER_DIR").is_none() {
+        if option_env!("PLAIN_DOWNLOAD_HELPER_DIR").is_none() {
             return;
         }
         let dir = tempfile::tempdir().unwrap();

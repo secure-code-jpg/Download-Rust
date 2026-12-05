@@ -20,7 +20,7 @@ fn fetch(agent: &ureq::Agent, endpoint: &str) -> Option<String> {
         .get(endpoint)
         .header(
             "User-Agent",
-            concat!("Tube-Save/", env!("CARGO_PKG_VERSION")),
+            concat!("Plain-Download/", env!("CARGO_PKG_VERSION")),
         )
         .call()
         .ok()?

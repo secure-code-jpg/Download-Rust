@@ -4,7 +4,7 @@ The Flatpak manifest records the release URL and SHA-256 for each downloaded
 build input. Cargo.lock records the Rust dependency versions and checksums.
 The Qt/KDE desktop portal belongs to the host system.
 
-- [Tube Save source](./README.md) is supplied in the accompanying source archive.
+- [Plain Download source](./README.md) is supplied in the accompanying source archive.
 - [yt-dlp 2026.11.23 source and official binaries](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23).
   The official Linux onedir release bundles CPython, yt-dlp-ejs, and Python libraries.
   See its bundled `_internal/THIRD_PARTY_LICENSES.txt` for component notices.

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.tubesave.TubeSave</id>
+  <id>io.github.secure_code_jpg.PlainDownload</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>Tube Save</name>
+  <name>Plain Download</name>
   <summary>Save YouTube videos and playlists as MP4 or MP3</summary>
   <description>
-    <p>Tube Save downloads individual YouTube videos and playlists on KDE Plasma Wayland. Paste a link, choose MP4 or MP3, and select a save location using the desktop file chooser.</p>
+    <p>Plain Download downloads individual YouTube videos and playlists on KDE Plasma Wayland. Paste a link, choose MP4 or MP3, and select a save location using the desktop file chooser.</p>
     <p>Playlists go into a new folder with numbered files in playlist order. The app shows download progress, lets you cancel, and checks for yt-dlp and FFmpeg updates on demand.</p>
   </description>
-  <launchable type="desktop-id">io.github.tubesave.TubeSave.desktop</launchable>
+  <launchable type="desktop-id">io.github.secure_code_jpg.PlainDownload.desktop</launchable>
   <developer id="io.github.secure-code-jpg">
     <name>secure-code-jpg</name>
   </developer>

@@ -1,13 +1,13 @@
-# Tube Save
+# Plain Download
 
-Tube Save is a Rust and egui Flatpak for KDE Plasma on Wayland. Paste a YouTube
+Plain Download is a Rust and egui Flatpak for KDE Plasma on Wayland. Paste a YouTube
 video link, select MP4 or MP3, and select Download. The KDE save dialog asks
-where to save each download. Tube Save suggests a filename based on the
+where to save each download. Plain Download suggests a filename based on the
 YouTube title. You can rename it in the dialog.
 
 To download a playlist, paste its YouTube **Share playlist** link or copy the
 link while playing a track in the playlist. Links that contain a playlist ID
-download the playlist from the beginning. Choose a folder once. Tube Save
+download the playlist from the beginning. Choose a folder once. Plain Download
 creates a separate subfolder and saves numbered MP4 or MP3 files in playlist
 order, up to 5,000 entries. Videos that fail individually are skipped. The app
 reports any skipped videos or errors and keeps files already saved if you
@@ -21,11 +21,20 @@ Install Flatpak and your distribution's KDE desktop portal
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.freedesktop.Platform//26.08
-flatpak install --user ./tube-save-x86_64.flatpak
-flatpak run io.github.tubesave.TubeSave
+flatpak install --user ./plain-download-x86_64.flatpak
+flatpak run io.github.secure_code_jpg.PlainDownload
 ```
 
-Run `flatpak info --show-permissions io.github.tubesave.TubeSave` to see the
+### Upgrading from Tube Save
+
+Plain Download uses a new Flatpak application ID, `io.github.secure_code_jpg.PlainDownload`.
+Existing installations of `io.github.tubesave.TubeSave` are separate and will not be
+upgraded automatically. Install the new bundle and verify your saved files
+before removing the old application. App-private settings and cached files
+are not migrated automatically. Files saved outside the app's private data
+remain in their selected locations.
+
+Run `flatpak info --show-permissions io.github.secure_code_jpg.PlainDownload` to see the
 network, Wayland, and DRI grants. The system portal handles file selection and
 grants access to the selected document. KDE may create an empty destination
 when the dialog is confirmed. Downloads stage in the app's private cache,
@@ -63,7 +72,7 @@ compatible with the runtime's glibc. If you rebuild the package with your
 library at `/app/lib/libhardened_malloc.so`, you can test it for one launch:
 
 ```sh
-flatpak run --env=LD_PRELOAD=/app/lib/libhardened_malloc.so io.github.tubesave.TubeSave
+flatpak run --env=LD_PRELOAD=/app/lib/libhardened_malloc.so io.github.secure_code_jpg.PlainDownload
 ```
 
 This preload is inherited by child processes with compatible dynamic linking.
@@ -71,7 +80,7 @@ The app does not bundle an allocator library or require a host directory grant.
 
 ## Build verification
 
-The supplied x86_64 bundle was compiled from these sources on Debian 13
-and exported with Flatpak tools for the Freedesktop 26.08 runtime. The
-Cloud environment blocks the user namespace setup needed to launch the
-Flatpak sandbox. The manifest-based build above is the SDK build path.
+The previous Tube Save x86_64 bundle was compiled on Debian 13 and exported
+with Flatpak tools for the Freedesktop 26.08 runtime. The renamed Plain
+Download bundle needs a fresh build and sandbox launch verification. The
+manifest-based build above is the SDK build path.
