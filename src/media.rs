@@ -56,6 +56,12 @@ pub struct PreparedVideo {
     pub title: String,
 }
 
+pub(crate) struct Downloaded {
+    directory: TempDir,
+    input: PathBuf,
+    name: String,
+}
+
 pub struct Staged {
     _directory: TempDir,
     pub file: PathBuf,
@@ -300,11 +306,13 @@ fn classify(line: &str) -> Option<JobError> {
     let s = line.to_ascii_lowercase().replace('’', "'");
     let error = if s.contains("no space left") || s.contains("disk quota exceeded") {
         JobError::Space
-    } else if s.contains("http error 429") || s.contains("too many requests") {
+    } else if s.contains("http error 429") || s.contains("http status 429") || s.contains("too many requests") {
         JobError::RateLimit
     } else if s.contains("not a bot")
         || s.contains("ip address is blocked")
         || s.contains("ip has been blocked")
+        || s.contains("ip address has been blocked")
+        || s.contains("ip address is temporarily blocked")
     {
         JobError::IpChallenge
     } else if s.contains("confirm your age")
@@ -340,6 +348,8 @@ fn classify(line: &str) -> Option<JobError> {
         || s.contains("resolve host")
         || s.contains("getaddrinfo")
         || s.contains("connection refused")
+        || s.contains("connection reset")
+        || s.contains("temporary failure in name resolution")
         || s.contains("unable to connect to proxy")
         || s.contains("network is unreachable")
         || s.contains("certificate verify")
@@ -383,6 +393,19 @@ pub fn download(
     cancel: &AtomicBool,
     notify: &(impl Fn(Event) + Sync),
 ) -> Result<Staged, JobError> {
+    let downloaded = fetch_video(id, format, name, prepared, cancel, notify)?;
+    finish_video(downloaded, format, cancel, notify)
+}
+
+// Keep network fetching separate from conversion so playlists can overlap stages.
+pub(crate) fn fetch_video(
+    id: &str,
+    format: Format,
+    name: String,
+    prepared: Option<PreparedVideo>,
+    cancel: &AtomicBool,
+    notify: &(impl Fn(Event) + Sync),
+) -> Result<Downloaded, JobError> {
     let metadata_path = prepared
         .as_ref()
         .map(|video| video.directory.path().join("source.info.json"));
@@ -470,6 +493,16 @@ pub fn download(
             error
         }
     })?;
+    Ok(Downloaded { directory, input, name })
+}
+
+pub(crate) fn finish_video(
+    downloaded: Downloaded,
+    format: Format,
+    cancel: &AtomicBool,
+    notify: &(impl Fn(Event) + Sync),
+) -> Result<Staged, JobError> {
+    let Downloaded { directory, input, name } = downloaded;
     let file = directory
         .path()
         .join(format!("finished.{}", format.extension()));
@@ -793,6 +826,18 @@ mod tests {
         assert_eq!(
             classify("HTTP Error 403: Forbidden"),
             Some(JobError::Forbidden)
+        );
+        assert_eq!(
+            classify("This IP address has been blocked"),
+            Some(JobError::IpChallenge)
+        );
+        assert_eq!(
+            classify("HTTP status 429"),
+            Some(JobError::RateLimit)
+        );
+        assert_eq!(
+            classify("Connection reset by peer"),
+            Some(JobError::Network)
         );
     }
 
